@@ -70,6 +70,18 @@ const links = [
     requiredPermission: UserCategory.AMECICLISTAS,
   },
   {
+    to: "/google-drive",
+    label: "Google Drive",
+    icon: "📁",
+    requiredPermission: UserCategory.AMECICLISTAS,
+  },
+  {
+    to: "/projetos",
+    label: "Projetos",
+    icon: "🗺️",
+    requiredPermission: UserCategory.AMECICLISTAS,
+  },
+  {
     to: "/user",
     label: "Suas informações",
     icon: "⚙️",
@@ -180,7 +192,7 @@ export default function Index() {
           // Boletim Informativo só funciona fora do Telegram
           if (link.to === '/boletim-informativo' && isInTelegram) return null;
           
-          const hasGestao = ['biblioteca', 'bota-pra-rodar', 'registro-emprestimos', 'links-uteis'].some(path => link.to.includes(path));
+          const hasGestao = ['biblioteca', 'bota-pra-rodar', 'registro-emprestimos', 'links-uteis', 'projetos'].some(path => link.to.includes(path));
           const isGruposTrabalho = link.to.includes('grupos-de-trabalho');
           const isRecursosIndependentes = link.to.includes('recursos-independentes');
           const hasEstatisticas = ['biblioteca', 'bota-pra-rodar'].some(path => link.to.includes(path));

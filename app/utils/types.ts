@@ -156,6 +156,9 @@ export type FirebaseWorkgroup = {
   name: string;
   chatId: string;
   title?: string;
+  emoji?: string;
+  organizationSection?: string | null;
+  strapiWorkgroupId?: string | null;
   description?: string;
   iconUrl?: string;
   inviteLink?: string;
