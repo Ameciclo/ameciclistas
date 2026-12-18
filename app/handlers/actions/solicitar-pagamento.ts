@@ -37,7 +37,10 @@ const createPaymentRequests = (formData: FormData, suppliers: Supplier[]) => {
 
   // Validate the whole batch before saving anything. Never trust supplier documents posted by the browser.
   return paymentItems.map((item, index) => {
-    const project = projects.find((p: any) => p.spreadsheet_id === item.projectId);
+    const isInternalTransfer = item.transactionType === 'Movimentação bancária';
+    const project = isInternalTransfer
+      ? { name: 'Movimentação bancária', spreadsheet_id: 'Movimentação bancária' }
+      : projects.find((p: any) => p.spreadsheet_id === item.projectId);
     const supplier = suppliers.find((s: any) => (s.id_number || s.id) === item.supplierId);
     if (!supplier) {
       throw new PaymentValidationError(`Pagamento ${index + 1}: fornecedor não encontrado. Atualize a página e selecione novamente.`);
@@ -60,7 +63,7 @@ const createPaymentRequests = (formData: FormData, suppliers: Supplier[]) => {
       paymentDate: item.paymentDate,
       transactionType: item.transactionType,
       project,
-      budgetItem: item.budgetItem,
+      budgetItem: isInternalTransfer ? 'Movimentação bancária' : item.budgetItem,
       supplier,
       paymentMethod: item.paymentMethod,
       isRefund: item.isRefund,

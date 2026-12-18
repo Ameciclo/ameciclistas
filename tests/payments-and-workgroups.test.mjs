@@ -99,6 +99,17 @@ test("payment action also enforces the existing coordinator permission", async (
   assert.equal(f.saves.length, 0);
 });
 
+test("bank transfers use the canonical transfer project and budget while retaining refund validation", async () => {
+  const f = paymentsFixture();
+  const transfer = f.item({ transactionType: "Movimentação bancária", projectId: "forged", budgetItem: "forged" });
+  assert.equal((await f.call([transfer])).status, 302);
+  if (process.env.NODE_ENV !== "development") {
+    assert.deepEqual(f.saves[0].project, { name: "Movimentação bancária", spreadsheet_id: "Movimentação bancária" });
+    assert.equal(f.saves[0].budgetItem, "Movimentação bancária");
+  }
+  assert.equal((await f.call([f.item({ ...transfer, refundSupplierId: company.id_number })])).status, 400);
+});
+
 function workgroupFixture(allowed = true) {
   const updates = [];
   const { action } = load("app/routes/grupos-de-trabalho_.gestao.tsx", {

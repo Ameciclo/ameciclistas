@@ -138,6 +138,13 @@ export default function SolicitarPagamento() {
             updated.paymentMethod = supplier.payment_methods[0].value || '';
           }
         }
+        if (field === 'transactionType' && value === 'Movimentação bancária') {
+          updated.projectId = 'Movimentação bancária';
+          updated.budgetItem = 'Movimentação bancária';
+        } else if (field === 'transactionType' && item.transactionType === 'Movimentação bancária') {
+          updated.projectId = '';
+          updated.budgetItem = '';
+        }
 
         return updated;
       }
@@ -176,6 +183,7 @@ export default function SolicitarPagamento() {
 
   const getItemErrors = (item: PaymentItem) => {
     const errors = [];
+    
     if (!item.transactionType) errors.push("Tipo de Transação");
     if (!item.paymentDate) errors.push("Data do pagamento");
     if (!validateDate(item)) errors.push("Data inválida para o tipo");
@@ -211,7 +219,9 @@ export default function SolicitarPagamento() {
       
       {paymentItems.map((item, index) => {
         const selectedProject = projects.find(p => p.spreadsheet_id === item.projectId);
-        const budgetOptions = selectedProject
+        const budgetOptions = item.transactionType === "Movimentação bancária"
+          ? [{ value: "Movimentação bancária", label: "Movimentação bancária" }]
+          : selectedProject
           ? [{ value: "", label: "Selecione uma rubrica" }, ...selectedProject.budget_items.sort((a, b) => a.localeCompare(b)).map(budgetItem => ({ value: budgetItem, label: budgetItem }))]
           : [{ value: "", label: "Selecione uma rubrica" }];
         
@@ -250,6 +260,7 @@ export default function SolicitarPagamento() {
                 { value: "Registrar Caixa Físico", label: "Registrar Caixa Físico" },
                 { value: "Registro Caixa Digital", label: "Registro Caixa Digital" },
                 { value: "Agendar pagamento", label: "Agendar pagamento" },
+                { value: "Movimentação bancária", label: "Movimentação bancária" },
               ]}
             />
             
@@ -278,7 +289,10 @@ export default function SolicitarPagamento() {
               name={`projectId_${item.id}`}
               value={item.projectId}
               onChange={(e) => updatePaymentItem(item.id, 'projectId', e.target.value)}
-              options={projectOptions}
+              options={item.transactionType === "Movimentação bancária"
+                ? [{ value: "Movimentação bancária", label: "Movimentação bancária" }]
+                : projectOptions}
+              disabled={item.transactionType === "Movimentação bancária"}
             />
             
             {item.projectId && (
@@ -288,6 +302,7 @@ export default function SolicitarPagamento() {
                 value={item.budgetItem}
                 onChange={(e) => updatePaymentItem(item.id, 'budgetItem', e.target.value)}
                 options={budgetOptions}
+                disabled={item.transactionType === "Movimentação bancária"}
               />
             )}
 
