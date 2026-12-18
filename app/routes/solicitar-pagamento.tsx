@@ -1,7 +1,7 @@
 // routes/solicitar-pagamento.tsx
 
 import { useEffect, useState } from "react";
-import { useLoaderData, Form, Link } from "@remix-run/react";
+import { useLoaderData, useActionData, Form, Link } from "@remix-run/react";
 
 import CurrenyValueInput from "~/components/Forms/Inputs/CurrencyValueInput";
 import LongTextInput from "~/components/Forms/Inputs/LongTextInput";
@@ -43,6 +43,7 @@ interface PaymentItem {
 import { getTelegramUsersInfo } from "~/utils/users";
 import { useAuth } from "~/utils/useAuth";
 import { requireAuth } from "~/utils/authMiddleware";
+import { isCpfRefundRecipient } from "~/utils/refund";
 
 import { action } from "~/handlers/actions/solicitar-pagamento";
 import { loader as originalLoader } from "~/handlers/loaders/solicitar-pagamento";
@@ -53,6 +54,8 @@ export { action };
 export default function SolicitarPagamento() {
   const { projects, suppliers, currentUserCategories, usersInfo } =
     useLoaderData<typeof loader>();
+  const actionData = useActionData<{ error?: string }>();
+  const refundSuppliers = suppliers.filter(isCpfRefundRecipient);
 
   const [user, setUser] = useState<UserData | null>(null);
   const { userPermissions, isDevMode, devUser } = useAuth();
@@ -120,6 +123,10 @@ export default function SolicitarPagamento() {
     setPaymentItems(items => items.map(item => {
       if (item.id === id) {
         const updated = { ...item, [field]: value };
+        if (field === "refundSupplierInput") {
+          // Editing the text invalidates the previously selected recipient.
+          updated.refundSupplierId = "";
+        }
         if (field === 'quantity' || field === 'unitValue') {
           const qty = field === 'quantity' ? value : updated.quantity;
           const unitVal = field === 'unitValue' ? value : updated.unitValue;
@@ -134,6 +141,9 @@ export default function SolicitarPagamento() {
         if (field === 'transactionType' && value === 'Movimentação bancária') {
           updated.projectId = 'Movimentação bancária';
           updated.budgetItem = 'Movimentação bancária';
+        } else if (field === 'transactionType' && item.transactionType === 'Movimentação bancária') {
+          updated.projectId = '';
+          updated.budgetItem = '';
         }
 
         return updated;
@@ -183,7 +193,11 @@ export default function SolicitarPagamento() {
     if (item.supplierId && !item.paymentMethod) errors.push("Método de Pagamento");
     if (!item.description.trim()) errors.push("Descrição");
     if (parseFloat(item.totalValue) <= 0) errors.push("Valor deve ser maior que zero");
-    if (item.isRefund && !item.refundSupplierId.trim()) errors.push("Pessoa Reembolsada");
+    if (item.isRefund) {
+      const recipient = suppliers.find((supplier: Supplier) =>
+        (supplier.id_number || supplier.id) === item.refundSupplierId);
+      if (!isCpfRefundRecipient(recipient)) errors.push("Pessoa Reembolsada (somente CPF válido)");
+    }
     return errors;
   };
 
@@ -198,11 +212,16 @@ export default function SolicitarPagamento() {
       </div>
       
       <FormTitle>💰 Solicitar Pagamentos</FormTitle>
+      {actionData?.error && (
+        <p role="alert" className="bg-red-100 text-red-800 rounded p-3 mb-4">{actionData.error}</p>
+      )}
 
       
       {paymentItems.map((item, index) => {
         const selectedProject = projects.find(p => p.spreadsheet_id === item.projectId);
-        const budgetOptions = selectedProject
+        const budgetOptions = item.transactionType === "Movimentação bancária"
+          ? [{ value: "Movimentação bancária", label: "Movimentação bancária" }]
+          : selectedProject
           ? [{ value: "", label: "Selecione uma rubrica" }, ...selectedProject.budget_items.sort((a, b) => a.localeCompare(b)).map(budgetItem => ({ value: budgetItem, label: budgetItem }))]
           : [{ value: "", label: "Selecione uma rubrica" }];
         
@@ -270,7 +289,9 @@ export default function SolicitarPagamento() {
               name={`projectId_${item.id}`}
               value={item.projectId}
               onChange={(e) => updatePaymentItem(item.id, 'projectId', e.target.value)}
-              options={projectOptions}
+              options={item.transactionType === "Movimentação bancária"
+                ? [{ value: "Movimentação bancária", label: "Movimentação bancária" }]
+                : projectOptions}
               disabled={item.transactionType === "Movimentação bancária"}
             />
             
@@ -331,17 +352,21 @@ export default function SolicitarPagamento() {
             />
             
             {item.isRefund && (
+              <div>
+              <p className="text-sm text-gray-600 mb-2">
+                Reembolsos são permitidos somente para pessoas com CPF válido. CNPJ não é aceito como destinatário do reembolso.
+              </p>
               <GenericAutosuggest<Supplier>
-                title="Pessoa Reembolsada:"
-                items={suppliers}
+                title="Pessoa Reembolsada (CPF):"
+                items={refundSuppliers}
                 value={item.refundSupplierInput}
                 onChange={(value) => updatePaymentItem(item.id, 'refundSupplierInput', value)}
                 onSuggestionSelected={(_event, { suggestion }) => {
                   const uniqueId = suggestion.id_number || suggestion.id;
-                  updatePaymentItem(item.id, 'refundSupplierId', uniqueId);
                   updatePaymentItem(item.id, 'refundSupplierInput',
                     suggestion.nickname ? `${suggestion.nickname} (${suggestion.name})` : suggestion.name
                   );
+                  updatePaymentItem(item.id, 'refundSupplierId', uniqueId);
                 }}
                 getItemValue={(supplier) => supplier.name}
                 getItemLabel={(supplier) =>
@@ -352,6 +377,7 @@ export default function SolicitarPagamento() {
                   (supplier.nickname ? supplier.nickname.toLowerCase().includes(query.toLowerCase()) : false)
                 }
               />
+              </div>
             )}
 
             <LongTextInput
@@ -418,7 +444,6 @@ export default function SolicitarPagamento() {
           { name: "telegramUsersInfo", value: userJSONStringfyed },
           { name: "paymentItems", value: JSON.stringify(paymentItems) },
           { name: "projects", value: JSON.stringify(projects) },
-          { name: "suppliers", value: JSON.stringify(suppliers) },
         ]}
       />
       <SubmitButton

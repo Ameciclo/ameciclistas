@@ -70,6 +70,24 @@ const links = [
     requiredPermission: UserCategory.AMECICLISTAS,
   },
   {
+    to: "/google-drive",
+    label: "Google Drive",
+    icon: "📁",
+    requiredPermission: UserCategory.AMECICLISTAS,
+  },
+  {
+    to: "/projetos",
+    label: "Projetos",
+    icon: "🗺️",
+    requiredPermission: UserCategory.AMECICLISTAS,
+  },
+  {
+    to: "/cadastro",
+    label: "Associe-se à Ameciclo",
+    icon: "✍️",
+    requiredPermission: UserCategory.ANY_USER,
+  },
+  {
     to: "/user",
     label: "Suas informações",
     icon: "⚙️",
@@ -167,7 +185,7 @@ export default function Index() {
           </p>
         </div>
       ) : !webUser ? (
-        <p className="text-sm text-center mb-4">Olá, {user?.first_name}!</p>
+        user?.first_name ? <p className="text-sm text-center mb-4">Olá, {user.first_name}!</p> : null
       ) : null}
       
 
@@ -176,14 +194,24 @@ export default function Index() {
         {links.filter(link => !link.hide).map((link) => {
           const hasPermission = isAuth(effectivePermissions, link.requiredPermission);
           if (!hasPermission) return null;
+
+          // "Associe-se" só aparece para quem NÃO tem nível acima de ANY_USER
+          if (link.to === "/cadastro") {
+            const temNivelSuperior = effectivePermissions.some(
+              (p) => p !== UserCategory.ANY_USER && p !== UserCategory.DEVELOPMENT
+            );
+            if (temNivelSuperior) return null;
+          }
           
           // Boletim Informativo só funciona fora do Telegram
           if (link.to === '/boletim-informativo' && isInTelegram) return null;
           
-          const hasGestao = ['biblioteca', 'bota-pra-rodar', 'registro-emprestimos', 'links-uteis'].some(path => link.to.includes(path));
+          const hasGestao = ['biblioteca', 'bota-pra-rodar', 'registro-emprestimos', 'links-uteis', 'projetos'].some(path => link.to.includes(path));
+          const isGruposTrabalho = link.to.includes('grupos-de-trabalho');
           const isRecursosIndependentes = link.to.includes('recursos-independentes');
           const hasEstatisticas = ['biblioteca', 'bota-pra-rodar'].some(path => link.to.includes(path));
-          const showGestaoButton = hasGestao && isAuth(effectivePermissions, UserCategory.PROJECT_COORDINATORS);
+          const gestaoPermission = isGruposTrabalho ? UserCategory.AMECICLO_COORDINATORS : UserCategory.PROJECT_COORDINATORS;
+          const showGestaoButton = (hasGestao || isGruposTrabalho) && isAuth(effectivePermissions, gestaoPermission);
           const showRecursosButtons = isRecursosIndependentes && isAuth(effectivePermissions, UserCategory.AMECICLISTAS);
           const showEstatisticasButton = hasEstatisticas;
           
@@ -206,7 +234,7 @@ export default function Index() {
               )}
               {showGestaoButton && (
                 <Link
-                  to={`${link.to}?gestao=true`}
+                  to={webUser ? `${link.to}/gestao` : (user?.id ? `${link.to}/gestao?userId=${user.id}` : `${link.to}/gestao`)}
                   className="bg-orange-500 text-white px-3 py-3 rounded-md hover:bg-orange-600 transition-colors text-lg block no-underline flex items-center justify-center"
                   title="Gestão"
                 >

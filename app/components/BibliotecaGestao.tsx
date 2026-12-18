@@ -1,15 +1,22 @@
 import { useState } from "react";
 import { Form, useSubmit, useNavigation } from "@remix-run/react";
 import type { Emprestimo, SolicitacaoEmprestimo, Livro } from "~/utils/types";
+import { UserCategory } from "~/utils/types";
+import { isAuth } from "~/utils/isAuthorized";
+import { formatPhone } from "~/utils/format";
 
 interface BibliotecaGestaoProps {
   emprestimos: Emprestimo[];
   solicitacoes: SolicitacaoEmprestimo[];
   livros: Livro[];
   users: any;
+  userPermissions: string[];
 }
 
-export function BibliotecaGestao({ emprestimos, solicitacoes, livros, users }: BibliotecaGestaoProps) {
+export function BibliotecaGestao({ emprestimos, solicitacoes, livros, users, userPermissions }: BibliotecaGestaoProps) {
+  const canManage = isAuth(userPermissions, UserCategory.PROJECT_COORDINATORS);
+  const isAmecicloCoordinator = isAuth(userPermissions, UserCategory.AMECICLO_COORDINATORS);
+
   const getUserName = (userId: string) => {
     const user = users[userId];
     
@@ -41,6 +48,15 @@ export function BibliotecaGestao({ emprestimos, solicitacoes, livros, users }: B
     return user.name || `Usuário ${userId}`;
   };
 
+  const getUserPhone = (userId: string) => {
+    const user = users[userId];
+    if (!user) return null;
+    return user.ameciclo_register?.telefone
+      || user.library_register?.telefone
+      || user.personal?.telefone
+      || null;
+  };
+
   const getUserInfo = (userId: string) => {
     const user = users[userId];
     if (!user) return null;
@@ -63,14 +79,14 @@ export function BibliotecaGestao({ emprestimos, solicitacoes, livros, users }: B
     const formData = new FormData();
     formData.append("action", "registrar_devolucao");
     formData.append("emprestimo_id", emprestimoId);
-    submit(formData, { method: "post", action: "/biblioteca?gestao=true" });
+    submit(formData, { method: "post", action: "/biblioteca/gestao" });
   };
 
   const handleAprovarSolicitacao = (solicitacaoId: string) => {
     const formData = new FormData();
     formData.append("action", "aprovar_solicitacao");
     formData.append("solicitacao_id", solicitacaoId);
-    submit(formData, { method: "post", action: "/biblioteca?gestao=true" });
+    submit(formData, { method: "post", action: "/biblioteca/gestao" });
   };
 
   const getLivroInfo = (subcodigo: string) => {
@@ -86,17 +102,17 @@ export function BibliotecaGestao({ emprestimos, solicitacoes, livros, users }: B
     const formData = new FormData();
     formData.append("action", "rejeitar_solicitacao");
     formData.append("solicitacao_id", solicitacaoId);
-    submit(formData, { method: "post", action: "/biblioteca?gestao=true" });
+    submit(formData, { method: "post", action: "/biblioteca/gestao" });
   };
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-md">
+    <div>
       <h2 className="text-2xl font-bold mb-4">Gestão da Biblioteca</h2>
       
       <div className="mb-6">
         <div className="bg-gray-50 p-4 rounded-lg">
           <h3 className="font-medium text-gray-900 mb-3">Seção:</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          <div className={`grid grid-cols-2 ${canManage ? 'md:grid-cols-4' : ''} gap-2`}>
             <button
               onClick={() => setActiveTab('emprestados')}
               className={`py-2 px-3 rounded text-sm font-medium ${
@@ -117,29 +133,33 @@ export function BibliotecaGestao({ emprestimos, solicitacoes, livros, users }: B
             >
               Solicitações Pendentes ({solicitacoes.length})
             </button>
-            <button
-              onClick={() => setActiveTab('cadastrar')}
-              className={`py-2 px-3 rounded text-sm font-medium ${
-                activeTab === 'cadastrar'
-                  ? "bg-teal-600 text-white"
-                  : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-              }`}
-            >
-              Cadastrar Livro
-            </button>
-            <button
-              onClick={() => {
-                setActiveTab('editar');
-                setLivroSelecionado(null);
-              }}
-              className={`py-2 px-3 rounded text-sm font-medium ${
-                activeTab === 'editar'
-                  ? "bg-teal-600 text-white"
-                  : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
-              }`}
-            >
-              Editar Livro
-            </button>
+            {canManage && (
+              <>
+                <button
+                  onClick={() => setActiveTab('cadastrar')}
+                  className={`py-2 px-3 rounded text-sm font-medium ${
+                    activeTab === 'cadastrar'
+                      ? "bg-teal-600 text-white"
+                      : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
+                  }`}
+                >
+                  Cadastrar Livro
+                </button>
+                <button
+                  onClick={() => {
+                    setActiveTab('editar');
+                    setLivroSelecionado(null);
+                  }}
+                  className={`py-2 px-3 rounded text-sm font-medium ${
+                    activeTab === 'editar'
+                      ? "bg-teal-600 text-white"
+                      : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
+                  }`}
+                >
+                  Editar Livro
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -162,18 +182,25 @@ export function BibliotecaGestao({ emprestimos, solicitacoes, livros, users }: B
                     <p className="text-gray-600 mb-1">Código: <strong>{emp.subcodigo}</strong></p>
                     <p className="text-gray-600 mb-1">Data de saída: {emp.data_saida}</p>
                     <p className="text-gray-600 mb-1">Solicitante: <strong>{getUserName(emp.usuario_id)}</strong></p>
+                    {isAmecicloCoordinator && getUserPhone(emp.usuario_id) && (
+                      <p className="text-sm text-gray-500">
+                        Telefone: {formatPhone(getUserPhone(emp.usuario_id)!)}
+                      </p>
+                    )}
                     <p className={`text-sm ${diasEmprestado > 30 ? 'text-red-600' : 'text-gray-600'}`}>
                       {diasEmprestado} dias emprestado
                     </p>
                   </div>
                   <div className="flex justify-center">
-                    <button
-                      onClick={() => handleRegistrarDevolucao(emp.id)}
-                      disabled={isSubmitting}
-                      className="bg-green-500 text-white px-6 py-2 rounded hover:bg-green-600 disabled:bg-gray-400 disabled:cursor-not-allowed"
-                    >
-                      {isSubmitting ? "Processando..." : "Registrar Devolução"}
-                    </button>
+                    {canManage && (
+                      <button
+                        onClick={() => handleRegistrarDevolucao(emp.id)}
+                        disabled={isSubmitting}
+                        className="bg-green-500 text-white px-6 py-2 rounded hover:bg-green-600 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                      >
+                        {isSubmitting ? "Processando..." : "Registrar Devolução"}
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -197,23 +224,32 @@ export function BibliotecaGestao({ emprestimos, solicitacoes, livros, users }: B
                     <p className="text-gray-600 mb-1">Código: <strong>{sol.subcodigo}</strong></p>
                     <p className="text-gray-600 mb-1">Data da solicitação: {sol.data_solicitacao}</p>
                     <p className="text-gray-600 mb-1">Solicitante: <strong>{getUserName(sol.usuario_id)}</strong></p>
+                    {isAmecicloCoordinator && getUserPhone(sol.usuario_id) && (
+                      <p className="text-sm text-gray-500">
+                        Telefone: {formatPhone(getUserPhone(sol.usuario_id)!)}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex gap-2 justify-center">
-                    <button
-                      onClick={() => handleAprovarSolicitacao(sol.id)}
-                      disabled={isSubmitting}
-                      className="bg-green-500 text-white px-6 py-2 rounded hover:bg-green-600 disabled:bg-gray-400 disabled:cursor-not-allowed"
-                    >
-                      {isSubmitting ? "Processando..." : "Aprovar"}
-                    </button>
-                    <button 
-                      onClick={() => handleRejeitarSolicitacao(sol.id)}
-                      disabled={isSubmitting}
-                      className="bg-red-500 text-white px-6 py-2 rounded hover:bg-red-600 disabled:bg-gray-400 disabled:cursor-not-allowed"
-                    >
-                      {isSubmitting ? "Processando..." : "Rejeitar"}
-                    </button>
+                    {canManage && (
+                      <>
+                        <button
+                          onClick={() => handleAprovarSolicitacao(sol.id)}
+                          disabled={isSubmitting}
+                          className="bg-green-500 text-white px-6 py-2 rounded hover:bg-green-600 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                        >
+                          {isSubmitting ? "Processando..." : "Aprovar"}
+                        </button>
+                        <button 
+                          onClick={() => handleRejeitarSolicitacao(sol.id)}
+                          disabled={isSubmitting}
+                          className="bg-red-500 text-white px-6 py-2 rounded hover:bg-red-600 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                        >
+                          {isSubmitting ? "Processando..." : "Rejeitar"}
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               );

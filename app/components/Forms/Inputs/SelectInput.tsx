@@ -13,6 +13,7 @@ export interface SelectInputProps {
   onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   options: SelectOption[];
   className?: string;
+  disabled?: boolean;
 }
 
 const SelectInput: React.FC<SelectInputProps> = ({
@@ -22,6 +23,7 @@ const SelectInput: React.FC<SelectInputProps> = ({
   onChange,
   options,
   className = "",
+  disabled = false,
 }) => {
   return (
     <div className="form-group">
@@ -33,6 +35,7 @@ const SelectInput: React.FC<SelectInputProps> = ({
         name={name}
         value={value}
         onChange={onChange}
+        disabled={disabled}
         className={`form-input ${className}`}
       >
         {options.map((opt) => (
