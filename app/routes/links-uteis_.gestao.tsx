@@ -5,6 +5,8 @@ import { useState, useEffect } from "react";
 import { BackButton } from "~/components/Forms/Buttons";
 import { useAuth } from "~/utils/useAuth";
 import { UserCategory, LinkUtil, LinkCategory } from "~/utils/types";
+import { isAuth } from "~/utils/isAuthorized";
+import { getUserPermissions } from "~/utils/authMiddleware";
 import { loadAllLinksUteis } from "~/handlers/loaders/links-uteis";
 import { createLink, updateLink, deleteLink, reorderLink } from "~/handlers/actions/links-uteis";
 import { syncRedirectsToCloudflare, findOrCreateRedirectRuleset } from "~/api/cloudflare.server";
@@ -16,6 +18,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
+  const { userPermissions } = await getUserPermissions(request);
+  
+  if (!isAuth(userPermissions, UserCategory.PROJECT_COORDINATORS)) {
+    return json({ success: false, message: "Sem permissão para gerenciar links" }, { status: 403 });
+  }
+  
   const formData = await request.formData();
   const intent = formData.get("intent");
 
