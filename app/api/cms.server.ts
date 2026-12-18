@@ -1,6 +1,14 @@
 import { normalizeCmsProject, normalizeCmsWorkgroup, type CmsCatalog } from "~/utils/cmsCatalog";
 
 const baseUrl = () => (process.env.STRAPI_URL || "https://strapi.ameciclo.org").replace(/\/$/, "");
+
+export async function getWorkgroups() {
+  const response = await fetch(`${baseUrl()}/api/workgroups?populate=icon`);
+  if (!response.ok) throw new Error(`Failed to fetch workgroups: ${response.statusText}`);
+  const { data } = await response.json();
+  return data;
+}
+
 let cached: { data: CmsCatalog; expires: number } | undefined;
 let pending: Promise<CmsCatalog> | undefined;
 let revision = 0;
